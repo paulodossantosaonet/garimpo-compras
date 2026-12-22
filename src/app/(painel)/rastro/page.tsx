@@ -5,6 +5,7 @@ import { FileiraFontes } from "@/components/fontes-rastro";
 import { configOferta } from "@/lib/config";
 import { db } from "@/lib/db";
 import { fontesLigadas, NOME_FONTE } from "@/lib/rastro";
+import { LISTA_PAISES } from "@/lib/paises";
 
 export const metadata = { title: "Rastro" };
 
@@ -15,7 +16,7 @@ export default async function Rastro() {
       <header className="mb-8 max-w-[720px]">
         <h1 className="text-[34px] leading-[1.02] sm:text-[44px]">O que vamos garimpar hoje?</h1>
         <p className="mt-3 text-[16px] text-tinta-3">
-          {fontes.length > 1 ? `Procura ao mesmo tempo em ${fontes.map((f) => NOME_FONTE[f.id]).join(", ")} e junta os repetidos.` : "Procura no Google Maps com um navegador de verdade."}{oferta.tipo === "site" ? " Sem site, nota alta e celular é o alvo mais quente." : " Nota alta, movimento e celular é o alvo mais quente."}
+          {fontes.length > 1 ? `Procura ao mesmo tempo em ${fontes.map((f) => NOME_FONTE[f.id]).join(", ")} e junta os repetidos.` : "Procura no Google Maps com um navegador de verdade."}{oferta.tipo === "site" ? " Sem site, nota alta e telefone público são bons sinais para revisar." : " Compras recorrentes, operação e telefone público são bons sinais para revisar."} O WhatsApp precisa ser confirmado antes do contato.
           {achados > 0 && (
             <>
               {" "}Já garimpou <b className="font-semibold text-tinta">{achados.toLocaleString("pt-BR")}</b> lugares,{" "}
@@ -39,7 +40,7 @@ export default async function Rastro() {
           .
         </div>
       )}
-      <BuscaRastro />
+        <BuscaRastro paises={LISTA_PAISES} />
     </>
   );
 }

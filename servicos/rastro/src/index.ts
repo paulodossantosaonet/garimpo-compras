@@ -24,10 +24,11 @@ const MAX_BODY_BYTES = 10_000;
 
 type Lugar = { placeId: string | null; nome: string; endereco: string | null; nota: number | null; totalAvaliacoes: number | null; site: string | null; telefone: string | null; linkMaps: string | null; categoria: string | null; latitude: number | null; longitude: number | null };
 
-const buscarSchema = z.object({ nome: z.string().trim().min(2).max(150), cidade: z.string().trim().min(2).max(150) });
+const buscarSchema = z.object({ nome: z.string().trim().min(2).max(150), cidade: z.string().trim().min(2).max(150), country: z.string().regex(/^[A-Za-z]{2}$/).default("BR") });
 const vizinhosSchema = z.object({
   tipo: z.string().trim().min(2).max(100),
   cidade: z.string().trim().min(2).max(150),
+  country: z.string().regex(/^[A-Za-z]{2}$/).default("BR"),
   excluir: z.union([z.string().trim().max(500), z.array(z.string().trim().max(500)).max(20)]).optional(),
   limite: z.number().int().min(1).max(MAX_RESULTS).default(5),
   semSite: z.boolean().default(false),
@@ -131,18 +132,18 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   if (!authorized(req)) return send(res, 401, { motivo: "nao_autorizado" });
 
   if (req.method === "POST" && url.pathname === "/buscar") {
-    const { nome, cidade } = parse(buscarSchema, await readJson(req));
+    const { nome, cidade, country } = parse(buscarSchema, await readJson(req));
     takeRateSlot();
-    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: nome, cidade, target: Math.min(5, MAX_RESULTS), isCancelled, found }));
+    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: nome, cidade, country: country.toUpperCase(), target: Math.min(5, MAX_RESULTS), isCancelled, found }));
     return send(res, 200, { lugares: leads.slice(0, 5).map(toLugar), parcial });
   }
 
   if (req.method === "POST" && url.pathname === "/vizinhos") {
-    const { tipo, cidade, excluir, limite, semSite, perto } = parse(vizinhosSchema, await readJson(req));
+    const { tipo, cidade, country, excluir, limite, semSite, perto } = parse(vizinhosSchema, await readJson(req));
     const excluded = new Set((Array.isArray(excluir) ? excluir : excluir ? [excluir] : []).filter(Boolean));
     takeRateSlot();
     // Os excluídos (placeId ou link do Maps) são pulados na lista; o filtro abaixo é a rede de segurança.
-    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: tipo, cidade, target: limite, isCancelled, found, exclude: excluded, semSite, perto }));
+    const { leads, parcial } = await enqueue((isCancelled, found) => runSearch({ termo: tipo, cidade, country: country.toUpperCase(), target: limite, isCancelled, found, exclude: excluded, semSite, perto }));
     const lugares = leads.map(toLugar).filter(l => !(l.placeId && excluded.has(l.placeId)) && !(l.linkMaps && excluded.has(l.linkMaps))).slice(0, limite);
     return send(res, 200, { lugares, parcial });
   }

@@ -29,6 +29,22 @@ export async function sugerirComIa(negocioId: string): Promise<Resultado> {
   }
 }
 
+/** Prepara uma primeira abordagem comercial localizada sem enviar a mensagem. */
+export async function gerarPrimeiroContato(negocioId: string): Promise<Resultado> {
+  await exigirUsuario();
+  try {
+    const r = await responderAgora(negocioId, {
+      forcarRascunho: true,
+      instrucao:
+        "Escreva a primeira mensagem comercial para este lead. Apresente de forma breve o sistema de compras configurável descrito na oferta, com implantação personalizada e suporte que pode incluir agentes de IA. Use a localidade e o idioma mais prováveis a partir da ficha e transcrie a mensagem naturalmente para esse contexto. Use somente sinais públicos que estejam explicitamente na ficha. Não use nem revele observações internas, notas privadas ou etapas do funil. Não afirme que a empresa tem desperdício, falha ou economia garantida. Seja transparente sobre a intenção comercial, faça uma única pergunta curta e deixe o operador revisar e enviar manualmente. Máximo de 3 linhas curtas.",
+    });
+    if (r.feito !== "rascunho" || !r.texto) return { ok: false, mensagem: r.mensagem };
+    return { ok: true, mensagem: "Rascunho pronto para revisão. Ainda não foi enviado.", dados: { texto: r.texto } };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
 /** Rascunho da IA: enviar (com o texto que ficou, talvez editado) ou descartar. */
 export async function decidirRascunho(eventoId: string, acao: "enviar" | "descartar", _: Resultado, f: FormData): Promise<Resultado> {
   const autor = await eu();

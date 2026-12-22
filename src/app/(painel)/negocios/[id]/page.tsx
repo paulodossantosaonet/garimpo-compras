@@ -1,5 +1,5 @@
 import { CampoCidade } from "@/components/campo-cidade";
-import { AtSign, Cloud, ExternalLink, Globe, MapPin, Phone, Star } from "lucide-react";
+import { AtSign, Cloud, ExternalLink, Globe, MapPin, MessageSquareText, Phone, Star } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -8,6 +8,7 @@ import { Confirmar, Copiar, Enviar, Form } from "@/components/cliente";
 import { Expansivel, Gaveta } from "@/components/gaveta";
 import { CamposPrevia } from "@/components/gerar-previa";
 import { Icone } from "@/components/icones";
+import { PrimeiroContato } from "@/components/primeiro-contato";
 import { Avatar, Campo, dataHora, quando, SeloEtapa } from "@/components/ui";
 import { ativo, enderecoPublico } from "@/lib/config";
 import { configPages } from "@/lib/cloudflare-pages";
@@ -72,6 +73,12 @@ export default async function Negocio({ params }: { params: Promise<{ id: string
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Gaveta rotulo="Preparar abordagem" icone={null} botao="btn btn-linha" titulo="Primeiro contato" descricao="A IA prepara um rascunho localizado. Você revisa e abre o WhatsApp para confirmar e enviar manualmente." largura={560}>
+              <div className="mb-4 flex items-center gap-2 text-[13px] text-tinta-3">
+                <MessageSquareText className="h-4 w-4 shrink-0" /> Sem envio pela API da Meta ou por outro provedor.
+              </div>
+              <PrimeiroContato negocioId={n.id} telefone={n.whatsapp} />
+            </Gaveta>
             <Link href={`/conversas?n=${n.id}`} className="btn btn-acao">
               <Icone nome="conversas" /> Conversar
             </Link>

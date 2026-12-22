@@ -6,20 +6,21 @@ import { useActionState, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 
 import { adicionarLugar, buscarNoRastro } from "@/acoes/operacao";
-import { CampoCidade } from "@/components/campo-cidade";
 import { IconeFonte } from "@/components/fontes-rastro";
 import { Mascote } from "@/components/mascote";
+import type { OpcaoPais } from "@/lib/paises";
+import { normalizarNumero } from "@/lib/telefone";
 import type { Lugar } from "@/lib/rastro";
 import { classificarSite, temSiteProprio } from "@/lib/site";
 
 const NOME_FONTE: Record<string, string> = { rastro: "Rastro", google_places: "Google Places", serper: "Serper", osm: "OpenStreetMap" };
 
-const SUGESTOES = ["barbearia", "clínica de estética", "pet shop", "dentista", "advogado", "nutricionista", "academia", "restaurante"];
+const SUGESTOES = ["administradora de condomínios", "empresa de manutenção", "distribuidora", "construtora", "clínica", "hotel", "escola", "transportadora"];
 
 function Buscar() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="btn btn-acao btn-lg h-12 shrink-0 px-6">
+    <button type="submit" disabled={pending} className="btn btn-acao btn-lg h-12 w-full shrink-0 justify-center px-6 md:w-auto">
       <Search className="h-4 w-4" />
       {pending ? "Garimpando…" : "Buscar"}
     </button>
@@ -47,30 +48,39 @@ function Carregando() {
   );
 }
 
-export function BuscaRastro() {
+export function BuscaRastro({ paises }: { paises: OpcaoPais[] }) {
   const [estado, buscar] = useActionState(buscarNoRastro, null);
   const [modo, setModo] = useState<"tipo" | "nome">("tipo");
   const [cidade, setCidade] = useState("");
+  const [country, setCountry] = useState("BR");
   const [termo, setTermo] = useState("");
   const [limite, setLimite] = useState("5");
   const [semSite, setSemSite] = useState(false);
+  const [comTelefone, setComTelefone] = useState(true);
   return (
     <form action={buscar}>
       <div className="caixa p-2">
         <input type="hidden" name="modo" value={modo} />
         <input type="hidden" name="limite" value={limite} />
         <input type="hidden" name="semSite" value={semSite && modo === "tipo" ? "1" : "0"} />
-        <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <label className="flex min-w-0 flex-[1.4] items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50">
+        <input type="hidden" name="comTelefone" value={comTelefone ? "1" : "0"} />
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-12">
+          <label className="flex min-w-0 items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50 sm:col-span-2 xl:col-span-4">
             <Search className="h-5 w-5 shrink-0 text-tinta-3" />
             <input name="termo" required value={termo} onChange={(e) => setTermo(e.target.value)} placeholder={modo === "tipo" ? "O que procurar? barbearia, dentista…" : "Nome do negócio"} className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
           </label>
-          <span className="hidden h-8 w-px bg-linha md:block" />
-          <label className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50">
+          <label className="flex min-w-0 items-center gap-3 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50 xl:col-span-3">
             <MapPin className="h-5 w-5 shrink-0 text-tinta-3" />
-            <CampoCidade valor={cidade} aoMudar={setCidade} required placeholder="Cidade (todas do Brasil)" className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
+            <input name="cidade" required value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Cidade ou região" className="h-12 w-full bg-transparent text-[16px] outline-none placeholder:text-tinta-3" />
           </label>
-          <Buscar />
+          <label className="flex min-w-0 items-center gap-2 rounded-xl px-4 hover:bg-rebaixo/50 focus-within:bg-rebaixo/50 xl:col-span-2">
+            <Globe className="h-4 w-4 shrink-0 text-tinta-3" />
+            <span className="sr-only">País</span>
+            <select name="country" value={country} onChange={(e) => setCountry(e.target.value)} className="h-12 min-w-0 w-full bg-transparent text-[15px] outline-none">
+              {paises.map((p) => <option key={p.codigo} value={p.codigo}>{p.nome}</option>)}
+            </select>
+          </label>
+          <div className="sm:col-span-2 xl:col-span-3"><Buscar /></div>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -86,6 +96,15 @@ export function BuscaRastro() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={comTelefone}
+          onClick={() => setComTelefone((v) => !v)}
+          className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-semibold transition-colors ${comTelefone ? "border-acao bg-acao-suave text-acao" : "border-linha bg-superficie text-tinta-2 hover:border-linha-forte"}`}
+        >
+          <Phone className="h-3.5 w-3.5" /> Somente com telefone público
+        </button>
         {modo === "tipo" && (
           <button
             type="button"
@@ -170,7 +189,8 @@ export function BuscaRastro() {
 function Cartao({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean }; cidade: string }) {
   const [rodando, iniciar] = useTransition();
   const [feito, setFeito] = useState<{ id: string } | null>(null);
-  const celular = !!lugar.telefone && /9\d{4}[-\s]?\d{4}/.test(lugar.telefone);
+  const celular = !!lugar.telefone;
+  const whatsapp = normalizarNumero(lugar.telefone, lugar.countryCode ?? "BR");
   const site = classificarSite(lugar.site);
   const quente = site.tipo !== "proprio" && (lugar.nota ?? 0) >= 4.5 && celular;
   return (
@@ -200,9 +220,11 @@ function Cartao({ lugar, cidade }: { lugar: Lugar & { jaTem: boolean }; cidade: 
             <span className="truncate">{site.tipo === "social" ? `${site.rotulo} · ${site.exibicao}` : site.exibicao}</span>
           </a>
         )}
-        <span className={`selo ${!lugar.telefone ? "selo-erro" : celular ? "" : "selo-alerta"}`}>
-          <Phone className="h-3 w-3" /> {!lugar.telefone ? "sem telefone" : celular ? "celular" : "fixo"}
-        </span>
+        {whatsapp ? (
+          <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="selo max-w-full border border-[#25d366]/40 bg-[#25d366]/10 text-tinta hover:bg-[#25d366]/20" title="Abrir conversa no WhatsApp. O destino informa se o número está disponível no serviço.">
+            <Phone className="h-3 w-3 shrink-0" /> <span className="truncate">Abrir WhatsApp · +{whatsapp}</span>
+          </a>
+        ) : <span className="selo selo-erro"><Phone className="h-3 w-3" /> sem telefone</span>}
         {(lugar.fontes?.length ?? 0) > 0 && (
           <span className="inline-flex items-center gap-1" title={`Achado por ${lugar.fontes!.map((f) => NOME_FONTE[f] ?? f).join(", ")}`}>
             {lugar.fontes!.map((f) => (

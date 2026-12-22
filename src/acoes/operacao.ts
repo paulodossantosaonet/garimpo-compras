@@ -17,6 +17,7 @@ import { buscarPorNome, buscarPorTipo, FONTES_RASTRO, NOME_FONTE, type Lugar, ty
 import { temSiteProprio } from "@/lib/site";
 import { exigirUsuario } from "@/lib/sessao";
 import { normalizarNumero } from "@/lib/telefone";
+import { CODIGOS_PAIS, nomePais, type CodigoPais } from "@/lib/paises";
 import { whatsapp } from "@/lib/whatsapp";
 import { publicarPrevia, tirarPreviaDoAr } from "@/lib/cloudflare-pages";
 
@@ -51,25 +52,30 @@ export type ResultadoBusca = {
 export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<ResultadoBusca> {
   const u = await exigirUsuario();
   const modo = texto(f, "modo") === "nome" ? "nome" : "tipo";
-  const cidade = texto(f, "cidade");
+  const localidade = texto(f, "cidade");
+  const paisRaw = texto(f, "country").toUpperCase() || "BR";
+  if (!CODIGOS_PAIS.includes(paisRaw as CodigoPais)) return { ok: false, mensagem: "Escolha um país válido." };
+  const countryCode = paisRaw as CodigoPais;
+  const cidade = `${localidade}, ${nomePais(countryCode, "en")}`;
   const termo = texto(f, "termo");
   // "provedor" vazio = todas as fontes ligadas, juntas.
   const provedorRaw = texto(f, "provedor");
   const fontes = FONTES_RASTRO.includes(provedorRaw as ProvedorRastroId) ? [provedorRaw as ProvedorRastroId] : undefined;
-  if (termo.length < 2 || cidade.length < 2) return { ok: false, mensagem: "Diga o que buscar e a cidade." };
+  if (termo.length < 2 || localidade.length < 2) return { ok: false, mensagem: "Diga o que buscar e informe cidade ou região." };
   try {
     const semSite = f.get("semSite") === "1";
+    const comTelefone = f.get("comTelefone") === "1";
     const soCelular = f.get("soCelular") === "1";
     const notaMin = Number(texto(f, "notaMin")) || 0;
     const minAvaliacoes = Number(texto(f, "minAvaliacoes")) || 0;
-    const temFiltro = semSite || soCelular || notaMin > 0 || minAvaliacoes > 0;
+    const temFiltro = semSite || comTelefone || soCelular || notaMin > 0 || minAvaliacoes > 0;
     const limite = Math.min(20, Math.max(1, Number(texto(f, "limite")) || 5));
     let res: ResultadoRastro;
-    if (modo === "nome") res = await buscarPorNome(termo, cidade, { fontes });
+    if (modo === "nome") res = await buscarPorNome(termo, cidade, { fontes, countryCode });
     else {
       const ja = await db.negocio.findMany({ where: { placeId: { not: null }, cidade }, select: { placeId: true }, take: 20, orderBy: { criadoEm: "desc" } });
       // Com filtro, as fontes de API pedem mais (é barato); o Rastro já pula quem tem site na própria lista do Maps.
-      res = await buscarPorTipo(termo, cidade, temFiltro ? Math.min(20, limite * 3) : limite, ja.map((x) => x.placeId!), { fontes, semSite });
+      res = await buscarPorTipo(termo, cidade, temFiltro ? Math.min(20, limite * 3) : limite, ja.map((x) => x.placeId!), { fontes, semSite, countryCode });
     }
     // Tudo o que veio fica guardado em Oportunidades, mesmo o que os filtros esconderem aqui.
     const memoria = res.lugares.length ? await guardarBusca({ termo, cidade, modo, autor: u.nome, resultado: res }) : null;
@@ -77,6 +83,7 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
     if (memoria) revalidatePath("/oportunidades");
     let lugares = res.lugares;
     if (semSite) lugares = lugares.filter((l) => !temSiteProprio(l.site));
+    if (comTelefone) lugares = lugares.filter((l) => !!l.telefone);
     if (soCelular) lugares = lugares.filter((l) => !!l.telefone && /9\d{4}[-\s]?\d{4}/.test(l.telefone));
     if (notaMin > 0) lugares = lugares.filter((l) => (l.nota ?? 0) >= notaMin);
     if (minAvaliacoes > 0) lugares = lugares.filter((l) => (l.totalAvaliacoes ?? 0) >= minAvaliacoes);
@@ -88,7 +95,7 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
     const base = { buscaId: memoria?.buscaId, total: res.lugares.length, novos: memoria?.novos ?? 0, fontes: res.fontes, avisos };
     if (!res.lugares.length) return { ok: true, mensagem: "Nada encontrado. Tente outro termo ou cidade.", ...base };
     if (!lugares.length) {
-      return { ok: true, mensagem: `Achei ${res.lugares.length} lugares (guardados em Oportunidades), mas nenhum passou nos filtros. Afrouxe um filtro ou tente outra cidade.`, ...base };
+      return { ok: true, mensagem: `Achei ${res.lugares.length} lugares (guardados em Oportunidades), mas nenhum passou nos filtros. Afrouxe um filtro ou tente outra localidade.`, ...base };
     }
     const ids = lugares.map((l) => l.placeId).filter(Boolean) as string[];
     const existentesRows = ids.length
@@ -119,7 +126,7 @@ export async function buscarNoRastro(_: ResultadoBusca, f: FormData): Promise<Re
   }
 }
 
-export type PedidoRaio = { termo: string; lat: number; lng: number; raioKm: number; limite: number; semSite?: boolean; cidade: string; origem: string };
+export type PedidoRaio = { termo: string; lat: number; lng: number; raioKm: number; limite: number; semSite?: boolean; cidade: string; countryCode?: CodigoPais; origem: string };
 export type ResultadoRaio = { ok: boolean; mensagem?: string; buscaId?: string; encontrados?: number; novos?: number; avisos?: string[] };
 
 /**
@@ -139,7 +146,8 @@ export async function garimparAoRedor(p: PedidoRaio): Promise<ResultadoRaio> {
   const origem = String(p.origem ?? "").trim().slice(0, 80) || "ponto no mapa";
   try {
     const ja = await db.negocio.findMany({ where: { placeId: { not: null } }, select: { placeId: true }, take: 20, orderBy: { criadoEm: "desc" } });
-    const res = await buscarPorTipo(termo, cidade, limite, ja.map((x) => x.placeId!), { semSite: !!p.semSite, perto: { lat, lng, raioKm } });
+    const countryCode = p.countryCode ?? "BR";
+    const res = await buscarPorTipo(termo, cidade, limite, ja.map((x) => x.placeId!), { semSite: !!p.semSite, countryCode, perto: { lat, lng, raioKm } });
     const memoria = res.lugares.length ? await guardarBusca({ termo, cidade: `${raioKm} km de ${origem}`, modo: "raio", autor: u.nome, resultado: res }) : null;
     const avisos = Object.entries(res.erros).map(([f, e]) => `${NOME_FONTE[f] ?? f} falhou: ${e}`);
     if (res.parcial) avisos.push("O Rastro passou do tempo: veio só o que deu para pegar.");
@@ -165,7 +173,7 @@ export async function adicionarLugar(lugar: Lugar, cidade: string): Promise<Resu
     {
       nome: lugar.nome,
       telefone: lugar.telefone,
-      whatsapp: normalizarNumero(lugar.telefone),
+      whatsapp: normalizarNumero(lugar.telefone, lugar.countryCode ?? "BR"),
       cidade,
       categoria: lugar.categoria,
       endereco: lugar.endereco,
@@ -212,7 +220,7 @@ export async function marcarStatusNoMapa(
       {
         nome: lugar.nome,
         telefone: lugar.telefone,
-        whatsapp: normalizarNumero(lugar.telefone),
+        whatsapp: normalizarNumero(lugar.telefone, lugar.countryCode ?? "BR"),
         cidade,
         categoria: lugar.categoria,
         endereco: lugar.endereco,

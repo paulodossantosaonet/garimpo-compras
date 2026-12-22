@@ -28,6 +28,7 @@ import { svgImagemDoIcone, tipoDoNegocio } from "@/lib/icones-negocio";
 import { criarEstiloMapa, type TemaMapa } from "@/lib/mapa-estilos";
 import type { Lugar } from "@/lib/rastro";
 import { classificarSite, temSiteProprio } from "@/lib/site";
+import { normalizarNumero } from "@/lib/telefone";
 
 export type EtapaMapa = "ENCONTRADO" | "PREVIA_PRONTA" | "CONTATADO" | "RESPONDEU" | "FECHADO" | "DESCARTADO";
 
@@ -109,12 +110,9 @@ export function statusTerritorial(etapa: string | null): StatusTerritorial {
   return "virgem";
 }
 
-function linkWhatsapp(telefone: string | null): string | null {
-  if (!telefone) return null;
-  const digitos = telefone.replace(/\D/g, "");
-  if (digitos.length < 10) return null;
-  const comPais = digitos.startsWith("55") ? digitos : `55${digitos}`;
-  return `https://wa.me/${comPais}`;
+function linkWhatsapp(telefone: string | null, countryCode?: string): string | null {
+  const numero = normalizarNumero(telefone, countryCode ?? "BR");
+  return numero ? `https://wa.me/${numero}` : null;
 }
 
 type Props = {
@@ -816,7 +814,7 @@ export function MapaRastro({
   const sel = selecionadoItem;
   const selSite = sel ? classificarSite(sel.lugar.site) : null;
   const selCelular = sel ? temCelular(sel.lugar.telefone) : false;
-  const selWa = sel ? linkWhatsapp(sel.lugar.telefone) : null;
+  const selWa = sel ? linkWhatsapp(sel.lugar.telefone, sel.lugar.countryCode) : null;
   const selNegocioId = sel ? statusOverrides[sel.id]?.negocioId || adicionados[sel.id] || sel.lugar.negocioId : undefined;
   const zoomPct = Math.round((zoomAtual / 14) * 100);
 
@@ -1051,7 +1049,7 @@ export function MapaRastro({
                   className="btn h-9 flex-1 bg-[#22c55e] px-3 text-[12px] font-bold text-[#052e16] hover:bg-[#4ade80]"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  WhatsApp
+                    <span className="truncate">WhatsApp · +{normalizarNumero(sel.lugar.telefone, sel.lugar.countryCode ?? "BR")}</span>
                 </a>
               )}
               {selNegocioId ? (

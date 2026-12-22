@@ -1,8 +1,18 @@
+import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+
 /**
  * Números guardados só com dígitos e código do país (5511987654321).
  * Número brasileiro sem o 55 (10 ou 11 dígitos) ganha o 55.
  */
-export function normalizarNumero(raw: string | null | undefined): string | null {
+export function normalizarNumero(raw: string | null | undefined, paisPadrao: string = "BR"): string | null {
+  const texto = (raw ?? "").trim();
+  if (!texto) return null;
+  const pais = paisPadrao.toUpperCase() as CountryCode;
+  if (pais !== "BR" || /^[+]|^00/.test(texto)) {
+    const numero = parsePhoneNumberFromString(texto, pais);
+    if (numero?.isValid()) return numero.number.replace(/\D/g, "");
+    if (pais !== "BR") return null;
+  }
   let d = (raw ?? "").replace(/\D/g, "").replace(/^0+/, "");
   if (/^\d{10,11}$/.test(d)) d = `55${d}`;
   return /^\d{11,15}$/.test(d) ? d : null;

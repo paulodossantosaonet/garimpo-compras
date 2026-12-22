@@ -202,11 +202,13 @@ async function montarSistema(instrucoes: string) {
   // para cada resposta custar centavos, não reais.
   const porSkill = Math.max(1200, Math.floor(18_000 / Math.max(1, skills.length)));
   const manual = skills.map((s) => `### ${s.nome}\n${s.conteudo.replace(/^---[\s\S]*?---\s*/, "").slice(0, porSkill)}`).join("\n\n").slice(0, 18_000);
-  return `Você é quem conversa no WhatsApp em nome do dono deste sistema de prospecção. Você escreve como uma pessoa brasileira escreve no WhatsApp: curto, direto, simpático, sem cara de robô, sem emoji em excesso, sem markdown, sem travessão.
+  return `Você é quem conversa em nome do dono deste sistema de prospecção. Escreva para o lead na língua e variante local mais prováveis com base na ficha e nas mensagens. Adapte a saudação, o nível de formalidade, o vocabulário e o tamanho ao contexto local. Faça transcriação natural, sem tradução literal, caricaturas culturais ou suposições sobre o cargo. Se o país ou idioma não estiver claro, mantenha a resposta simples e sinalize a incerteza ao operador em vez de inventar contexto.
+
+Para o primeiro contato comercial, escreva uma mensagem curta, transparente e contextual. Não diga que não está vendendo quando a intenção é apresentar o sistema. Não afirme que identificou desperdício, falha ou economia potencial sem evidência concreta. A mensagem inicial é sempre um rascunho para revisão e envio manual pelo operador, nunca a envie por uma integração ou agente.
 
 O QUE O DONO VENDE / COMO QUER QUE VOCÊ AJA
 ${oferta}
-${instrucoes || "(o dono não escreveu instruções; seja breve e leve a conversa para uma ligação ou para mostrar a prévia)"}
+${instrucoes || "(o dono não escreveu instruções; seja breve, responda ao lead com clareza e não prometa resultados que não foram confirmados)"}
 
 REGRAS DE ESCRITA (obrigatórias)
 ${regras.join("\n") || "- Mensagens de no máximo 3 linhas."}

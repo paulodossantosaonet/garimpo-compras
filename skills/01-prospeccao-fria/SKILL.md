@@ -13,7 +13,11 @@ A prospecção fria tem um único objetivo na primeira mensagem: **conseguir uma
 3. **Passe pela Lista Negra de Jargões (Skill 06):** antes de mostrar ou enviar qualquer mensagem, liste mentalmente cada expressão banida e bloqueie se houver correspondência. Reescreva como uma pessoa real digitando no celular ou escrevendo um e-mail curto.
 4. **Passe pela Lista Negra de Contatos (Skill 06):** nunca gere rascunho para contato, domínio, cidade ou nicho bloqueado.
 5. **Indício não é prova:** tudo que você viu de fora é observado na superfície. Use *"vi que..."*, *"notei no perfil..."* ou *"parece que..."*. Nunca afirme algo interno que você não tem como saber.
-6. **Toda primeira mensagem espera revisão ou aprovação do operador** (a menos que o usuário tenha autorizado disparo automático dentro das travas da skill `06`).
+6. **Toda primeira mensagem espera revisão e envio manual do operador.** Não dispare a primeira abordagem por API, integração, agente ou automação neste MVP.
+7. **Transcrie para o contexto local:** identifique país e localidade do lead antes de escrever. Redija diretamente no idioma e na variante local, adaptando saudação, formalidade, vocabulário, moeda, horário e tamanho da mensagem. Não traduza literalmente, não imite estereótipos culturais e não presuma cargo ou costume sem evidência. Se o idioma/localidade não for confiável, gere o rascunho no idioma mais provável e marque a suposição para revisão.
+8. **WhatsApp precisa de verificação:** telefone público não prova que a empresa use WhatsApp. Mostre como candidato até o operador confirmar que o link abre uma conta adequada. Não diga que o número foi verificado por WhatsApp quando não houve consulta autorizada.
+9. **Contato inicial manual no MVP:** prepare um rascunho pronto para revisão e envio pelo operador. Use `wa.me` apenas para abrir a conversa com o texto preenchido, depois de conferir o número. Não use a API da Meta nem qualquer outro provedor para disparar a primeira abordagem.
+10. **Respeite as regras locais:** o envio manual não elimina regras de privacidade, marketing direto ou termos da plataforma. Em caso de dúvida sobre a permissão de contato num país, não recomende disparo em massa; mantenha revisão individual e registre pedidos de não contato na lista negra.
 
 ---
 
@@ -55,14 +59,14 @@ Nunca gaste seu limite diário com contato aleatório antes de esgotar o Tier A:
 - Zero link, zero PDF, zero áudio no primeiro contato.
 - Zero saudação de telemarketing (*"Olá, tudo bem? Me chamo X da empresa Y, somos especialistas em..."*).
 
-**Modelo A (Focado em perda silenciosa / melhoria gratuita):**
-> *"Oi, tudo bem? Vi o perfil de vocês em [CIDADE] e notei um detalhe simples que costuma fazer cliente bom só perguntar preço e sumir antes de fechar. Posso te mandar rapidinho o que eu mudaria? Não tô vendendo nada."*
+**Modelo A (Apresentação transparente):**
+> *"Oi, [NOME]. Encontrei a [EMPRESA] enquanto pesquisava empresas em [CIDADE]. Estou apresentando um sistema de compras que ajuda equipes a organizar cotações e fornecedores e enxergar oportunidades de economia. Você cuida dessa parte por aí?"*
 
-**Modelo B (Focado em processo / operação):**
-> *"Oi [NOME], tudo certo? Vi que vocês atendem [ESPECIALIDADE/NICHO] em [CIDADE]. Notei um ponto no fluxo de entrada de vocês que costuma travar quem tenta agendar pelo celular. Posso te mostrar em 2 linhas o que eu vi?"*
+**Modelo B (Sinal público específico):**
+> *"Oi, [NOME]. Vi que a [EMPRESA] está [SINAL PÚBLICO CONFERIDO]. Em fases assim, compras e fornecedores podem ficar mais difíceis de acompanhar. Estou apresentando um sistema que ajuda a dar visibilidade a esse processo. Você é a pessoa certa para conversar sobre isso?"*
 
 **Modelo C (Descoberta de decisor em número de recepção):**
-> *"Oi, bom dia! Quem cuida da parte de [ÁREA, ex: parcerias / compras / marketing] aí na [EMPRESA] hoje? Queria mandar uma observação rápida direta para a pessoa certa, sem tomar tempo da recepção."*
+> *"Olá. Quem cuida das compras ou dos fornecedores na [EMPRESA]? Estou apresentando um sistema para organizar esse processo e queria falar com a pessoa responsável."*
 
 ---
 

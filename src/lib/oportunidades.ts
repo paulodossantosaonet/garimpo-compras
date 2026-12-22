@@ -2,6 +2,7 @@ import "server-only";
 
 import { ligarNaEsteira, migrarHistoricoAntigo } from "@/lib/achados";
 import { db } from "@/lib/db";
+import { codigoPaisNaLocalidade } from "@/lib/paises";
 
 /** Um lugar da memória, já cruzado com a esteira. */
 export type Pista = {
@@ -9,6 +10,7 @@ export type Pista = {
   placeId: string | null;
   nome: string;
   cidade: string | null;
+  countryCode?: import("@/lib/paises").CodigoPais;
   categoria: string | null;
   endereco: string | null;
   telefone: string | null;
@@ -76,6 +78,7 @@ export async function carregarOportunidades(filtro: { cidade?: string; buscaId?:
       placeId: a.placeId,
       nome: a.nome,
       cidade: a.cidade,
+      countryCode: codigoPaisNaLocalidade(a.cidade),
       categoria: a.categoria,
       endereco: a.endereco,
       telefone: a.telefone,

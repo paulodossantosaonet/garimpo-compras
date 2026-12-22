@@ -13,7 +13,7 @@ import { acceptNormalConsent, actionRequiredReason, findResultsFeed, getResultCa
 import { MapsActionRequired, type MapsLead } from "./maps/types";
 
 export type CollectInput = {
-  sessionId: string; termo: string; cidade: string; target: number; isCancelled: () => boolean;
+  sessionId: string; termo: string; cidade: string; country: string; target: number; isCancelled: () => boolean;
   /** placeIds ou links do Maps que já estão na esteira: nem entram na conta. */
   exclude?: Set<string>;
   /** Só quem não tem site próprio (Instagram, WhatsApp, Linktree e afins contam como sem site). */
@@ -64,7 +64,7 @@ async function readPlace(page: Page, input: CollectInput, mapsUrl: string) {
   await page.locator("h1").first().waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined);
   // Endereço e telefone chegam um instante depois do título; lugar sem endereço não segura a busca.
   await page.locator('button[data-item-id="address"], button[aria-label^="Endereço" i], button[aria-label^="Address" i]').first().waitFor({ state: "attached", timeout: 2_500 }).catch(() => undefined);
-  return extractVisibleBusinessData(page, { segment: input.termo, locality: input.cidade, country: "BR", mapsUrl });
+  return extractVisibleBusinessData(page, { segment: input.termo, locality: input.cidade, country: input.country, mapsUrl });
 }
 
 function excluido(input: CollectInput, url: string, id?: string) {
@@ -78,7 +78,7 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
   const page = await mapsBrowser.page(input.sessionId); let retain = false;
   // Campos opcionais ausentes não podem segurar a busca (navegações têm o próprio timeout).
   page.setDefaultTimeout(2_000);
-  const base = { segment: input.termo, locality: input.cidade, country: "BR" };
+  const base = { segment: input.termo, locality: input.cidade, country: input.country };
   const leads = input.found ?? [];
 
   // Lotes JSON da lista, na ordem em que chegam.
@@ -108,8 +108,8 @@ export async function collectPlaces(input: CollectInput): Promise<MapsLead[]> {
   try {
     const p = input.perto;
     const url = p
-      ? `https://www.google.com/maps/search/${encodeURIComponent(input.termo)}/@${p.lat},${p.lng},${zoomDoRaio(p.raioKm)}z?hl=pt-BR`
-      : `https://www.google.com/maps/search/${encodeURIComponent(`${input.termo} em ${input.cidade}`)}?hl=pt-BR`;
+      ? `https://www.google.com/maps/search/${encodeURIComponent(input.termo)}/@${p.lat},${p.lng},${zoomDoRaio(p.raioKm)}z?gl=${input.country.toLowerCase()}`
+      : `https://www.google.com/maps/search/${encodeURIComponent(`${input.termo}, ${input.cidade}`)}?gl=${input.country.toLowerCase()}`;
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
     await acceptNormalConsent(page);
     await checkBlocked(page);

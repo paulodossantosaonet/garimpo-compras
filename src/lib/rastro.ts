@@ -1,6 +1,7 @@
 import "server-only";
 
 import { integracao } from "@/lib/config";
+import type { CodigoPais } from "@/lib/paises";
 
 /** Lugar normalizado retornado por qualquer provedor do Rastro. */
 export type Lugar = {
@@ -15,6 +16,7 @@ export type Lugar = {
   categoria: string | null;
   latitude: number | null;
   longitude: number | null;
+  countryCode?: CodigoPais;
   /** Fontes que acharam este lugar (rastro, google_places, serper, osm). */
   fontes?: string[];
 };
@@ -97,7 +99,7 @@ type GooglePlace = {
   location?: { latitude?: number; longitude?: number };
 };
 
-async function buscarGooglePlaces(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto): Promise<Lugar[]> {
+async function buscarGooglePlaces(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto, countryCode: CodigoPais = "BR"): Promise<Lugar[]> {
   if (!apiKey) throw new RastroErro("sem_configuracao", "Falta a API key do Google Places em Conexões → Rastro.", 503);
   const excl = new Set(excluir);
   const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
@@ -110,8 +112,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
     },
     body: JSON.stringify({
       textQuery: consulta,
-      languageCode: "pt-BR",
-      regionCode: "BR",
+      regionCode: countryCode,
       pageSize: Math.min(20, Math.max(1, limite + excl.size)),
       ...(perto ? { locationBias: { circle: { center: { latitude: perto.lat, longitude: perto.lng }, radius: Math.min(50_000, perto.raioKm * 1000) } } } : {}),
     }),
@@ -131,7 +132,7 @@ async function buscarGooglePlaces(consulta: string, limite: number, apiKey: stri
       nota: typeof p.rating === "number" ? p.rating : null,
       totalAvaliacoes: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
       site: p.websiteUri ?? null,
-      telefone: p.nationalPhoneNumber ?? p.internationalPhoneNumber ?? null,
+      telefone: p.internationalPhoneNumber ?? p.nationalPhoneNumber ?? null,
       linkMaps: p.googleMapsUri ?? null,
       categoria: p.primaryTypeDisplayName?.text ?? null,
       latitude: typeof p.location?.latitude === "number" ? p.location.latitude : null,
@@ -157,13 +158,13 @@ type SerperPlace = {
   longitude?: number;
 };
 
-async function buscarSerper(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto): Promise<Lugar[]> {
+async function buscarSerper(consulta: string, limite: number, apiKey: string, excluir: string[] = [], perto?: Perto, countryCode: CodigoPais = "BR"): Promise<Lugar[]> {
   if (!apiKey) throw new RastroErro("sem_configuracao", "Falta a API key do Serper em Conexões → Rastro.", 503);
   const excl = new Set(excluir);
   const r = await fetch("https://google.serper.dev/maps", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey },
-    body: JSON.stringify({ q: consulta, gl: "br", hl: "pt-br", num: Math.min(20, Math.max(10, limite + excl.size)), ...(perto ? { ll: `@${perto.lat},${perto.lng},${zoomDoRaio(perto.raioKm)}z` } : {}) }),
+    body: JSON.stringify({ q: consulta, gl: countryCode.toLowerCase(), num: Math.min(20, Math.max(10, limite + excl.size)), ...(perto ? { ll: `@${perto.lat},${perto.lng},${zoomDoRaio(perto.raioKm)}z` } : {}) }),
     signal: AbortSignal.timeout(25_000),
     cache: "no-store",
   });
@@ -338,19 +339,19 @@ export async function fontesLigadas(): Promise<{ id: ProvedorRastroId; valores: 
   return r;
 }
 
-async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>, q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; perto?: Perto }) {
+async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>, q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; countryCode: CodigoPais; perto?: Perto }) {
   const chave = String(valores.apiKey ?? "");
   // Em volta de um ponto, o termo vai sozinho: quem localiza é a coordenada.
   const consulta = q.perto ? q.termo : q.modo === "nome" ? `${q.termo} ${q.cidade}` : `${q.termo} em ${q.cidade}`;
-  if (id === "google_places") return { lugares: await buscarGooglePlaces(consulta, q.limite, chave, q.excluir, q.perto), parcial: false };
-  if (id === "serper") return { lugares: await buscarSerper(consulta, q.limite, chave, q.excluir, q.perto), parcial: false };
+  if (id === "google_places") return { lugares: await buscarGooglePlaces(consulta, q.limite, chave, q.excluir, q.perto, q.countryCode), parcial: false };
+  if (id === "serper") return { lugares: await buscarSerper(consulta, q.limite, chave, q.excluir, q.perto, q.countryCode), parcial: false };
   if (id === "osm") return { lugares: await buscarOsm(q.termo, q.cidade, q.limite, q.excluir, String(valores.servidor ?? ""), q.perto), parcial: false };
   return q.modo === "nome"
-    ? chamarChromium("/buscar", { nome: q.termo, cidade: q.cidade }, valores)
-    : chamarChromium("/vizinhos", { tipo: q.termo, cidade: q.cidade.length >= 2 ? q.cidade.slice(0, 150) : "perto do ponto", limite: q.limite, excluir: q.excluir.slice(0, 20), semSite: q.semSite, ...(q.perto ? { perto: q.perto } : {}) }, valores);
+    ? chamarChromium("/buscar", { nome: q.termo, cidade: q.cidade, country: q.countryCode }, valores)
+    : chamarChromium("/vizinhos", { tipo: q.termo, cidade: q.cidade.length >= 2 ? q.cidade.slice(0, 150) : "perto do ponto", country: q.countryCode, limite: q.limite, excluir: q.excluir.slice(0, 20), semSite: q.semSite, ...(q.perto ? { perto: q.perto } : {}) }, valores);
 }
 
-async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; fontes?: ProvedorRastroId[]; perto?: Perto }): Promise<ResultadoRastro> {
+async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; countryCode: CodigoPais; fontes?: ProvedorRastroId[]; perto?: Perto }): Promise<ResultadoRastro> {
   let ligadas = await fontesLigadas();
   if (q.fontes?.length) ligadas = ligadas.filter((f) => q.fontes!.includes(f.id));
   if (!ligadas.length) throw new RastroErro("sem_configuracao", "Nenhuma fonte do Rastro ligada. Ligue o Rastro, o Google Places ou o OpenStreetMap em Conexões → Rastro.", 503);
@@ -375,7 +376,7 @@ async function buscarEmTodas(q: { modo: "tipo" | "nome"; termo: string; cidade: 
     if (primeira instanceof RastroErro) throw primeira;
     throw new RastroErro("todas_falharam", Object.entries(erros).map(([f, m]) => `${NOME_FONTE[f]}: ${m}`).join(" · "), 502);
   }
-  let lugares = juntarLugares(listas);
+  let lugares = juntarLugares(listas).map((l) => ({ ...l, countryCode: q.countryCode }));
   // Em volta de um ponto: fica só quem cai dentro do raio (as fontes às vezes trazem gente de fora).
   if (q.perto) {
     const { lat, lng, raioKm } = q.perto;
@@ -458,7 +459,7 @@ export function juntarLugares(listas: Lugar[][]): Lugar[] {
 
 /** Busca em volta de um ponto (ex.: 20 km de um negócio clicado no mapa). */
 export type Perto = { lat: number; lng: number; raioKm: number };
-export type OpcoesBusca = { fontes?: ProvedorRastroId[]; semSite?: boolean; perto?: Perto };
+export type OpcoesBusca = { fontes?: ProvedorRastroId[]; semSite?: boolean; countryCode?: CodigoPais; perto?: Perto };
 
 /** Zoom do Maps que cobre o raio (o Maps busca no que está na tela). */
 export function zoomDoRaio(raioKm: number) {
@@ -474,12 +475,12 @@ function distanciaKm(lat1: number, lng1: number, lat2: number, lng2: number) {
 
 /** Um negócio pelo nome (ex.: "Marcenaria Tavares", "Campinas"), em todas as fontes ligadas. */
 export function buscarPorNome(nome: string, cidade: string, opcoes: OpcoesBusca = {}): Promise<ResultadoRastro> {
-  return buscarEmTodas({ modo: "nome", termo: nome, cidade, limite: 5, excluir: [], semSite: false, fontes: opcoes.fontes });
+  return buscarEmTodas({ modo: "nome", termo: nome, cidade, limite: 5, excluir: [], semSite: false, countryCode: opcoes.countryCode ?? "BR", fontes: opcoes.fontes });
 }
 
 /** Vários negócios de um tipo numa cidade, em todas as fontes ligadas, pulando os que já estão na esteira. */
 export function buscarPorTipo(tipo: string, cidade: string, limite: number, excluir: string[] = [], opcoes: OpcoesBusca = {}): Promise<ResultadoRastro> {
-  return buscarEmTodas({ modo: "tipo", termo: tipo, cidade, limite, excluir, semSite: !!opcoes.semSite, fontes: opcoes.fontes, perto: opcoes.perto });
+  return buscarEmTodas({ modo: "tipo", termo: tipo, cidade, limite, excluir, semSite: !!opcoes.semSite, countryCode: opcoes.countryCode ?? "BR", fontes: opcoes.fontes, perto: opcoes.perto });
 }
 
 export async function testarRastro(url: string, token: string) {
@@ -498,13 +499,13 @@ export async function testarProvedorRastro(provedor: string, valores: Record<str
   if (provedor === "google_places") {
     const key = String(valores.apiKey ?? "").trim();
     if (!key) return { ok: false, mensagem: "Informe a API key do Google Places." };
-    const lugares = await buscarGooglePlaces("padaria em São Paulo", 1, key);
+    const lugares = await buscarGooglePlaces("padaria em São Paulo", 1, key, [], undefined, "BR");
     return { ok: true, mensagem: `Google Places conectado (${lugares.length} teste encontrado).` };
   }
   if (provedor === "serper") {
     const key = String(valores.apiKey ?? "").trim();
     if (!key) return { ok: false, mensagem: "Informe a API key do Serper." };
-    const lugares = await buscarSerper("padaria em São Paulo", 1, key);
+    const lugares = await buscarSerper("padaria em São Paulo", 1, key, [], undefined, "BR");
     return { ok: true, mensagem: `Serper conectado (${lugares.length} teste encontrado).` };
   }
   if (provedor === "osm") {

@@ -36,9 +36,9 @@ export function FileiraFontes({ ligadas }: { ligadas: string[] }) {
                 <f.Ic className="h-5 w-5" aria-hidden />
               </span>
               <span className="min-w-0">
-                <span className="flex items-center gap-1.5 text-[14px] font-semibold">
-                  {f.nome}
-                  <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-ok" : "bg-tinta-3/40"}`} aria-hidden />
+                <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+                  <span className="min-w-0 truncate">{f.nome}</span>
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${on ? "bg-ok" : "bg-tinta-3/40"}`} aria-hidden />
                 </span>
                 <span className="block truncate text-[12px] text-tinta-3">{on ? f.como : "Desligada · ligar"}</span>
               </span>
