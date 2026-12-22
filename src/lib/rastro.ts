@@ -342,7 +342,7 @@ export async function fontesLigadas(): Promise<{ id: ProvedorRastroId; valores: 
 async function rodarFonte(id: ProvedorRastroId, valores: Record<string, unknown>, q: { modo: "tipo" | "nome"; termo: string; cidade: string; limite: number; excluir: string[]; semSite: boolean; countryCode: CodigoPais; perto?: Perto }) {
   const chave = String(valores.apiKey ?? "");
   // Em volta de um ponto, o termo vai sozinho: quem localiza é a coordenada.
-  const consulta = q.perto ? q.termo : q.modo === "nome" ? `${q.termo} ${q.cidade}` : `${q.termo} em ${q.cidade}`;
+  const consulta = q.perto ? q.termo : `${q.termo}, ${q.cidade}`;
   if (id === "google_places") return { lugares: await buscarGooglePlaces(consulta, q.limite, chave, q.excluir, q.perto, q.countryCode), parcial: false };
   if (id === "serper") return { lugares: await buscarSerper(consulta, q.limite, chave, q.excluir, q.perto, q.countryCode), parcial: false };
   if (id === "osm") return { lugares: await buscarOsm(q.termo, q.cidade, q.limite, q.excluir, String(valores.servidor ?? ""), q.perto), parcial: false };
